@@ -25,7 +25,7 @@ impl std::str::FromStr for Puzzle {
 }
 
 pub fn init_tracing() -> color_eyre::Result<()> {
-    use tracing_subscriber::{layer::SubscriberExt, EnvFilter};
+    use tracing_subscriber::{EnvFilter, layer::SubscriberExt};
 
     let log_filter: EnvFilter = std::env::var(EnvFilter::DEFAULT_ENV)
         .map(String::leak)
