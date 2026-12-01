@@ -1,19 +1,9 @@
-use itertools::Itertools as _;
-
 use crate::Puzzle;
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u32 {
-    puzzle
-        .ids
-        .into_iter()
-        .collect::<common::counter::Counter<u16>>()
-        .into_iter()
-        .k_smallest_by_key(3, |&(_, n)| n)
-        .map(|(id, _)| id)
-        .map(u32::from)
-        .product()
+    puzzle.by_frequency().take(3).map(u32::from).product()
 }
 
 #[cfg(test)]

@@ -1,3 +1,4 @@
+use itertools::Itertools as _;
 use tap::prelude::*;
 
 pub mod part1;
@@ -6,6 +7,20 @@ pub mod part2;
 #[derive(Debug)]
 pub struct Puzzle {
     ids: Box<[u16]>,
+}
+
+impl Puzzle {
+    fn by_frequency(&self) -> impl DoubleEndedIterator<Item = u16> {
+        let mut counts = self
+            .ids
+            .iter()
+            .copied()
+            .collect::<common::counter::Counter<u16>>()
+            .into_iter()
+            .collect_vec();
+        counts.sort_unstable_by_key(|&(_, n)| n);
+        counts.into_iter().map(|(id, _)| id)
+    }
 }
 
 impl std::str::FromStr for Puzzle {
