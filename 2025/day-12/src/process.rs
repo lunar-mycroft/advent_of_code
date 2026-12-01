@@ -15,16 +15,9 @@ pub fn process(puzzle: Puzzle) -> usize {
         .regions
         .iter()
         .filter(|&&region| {
-            let area = u16::try_from(region.size.x * region.size.y)
-                .expect("Size cannot be bigger than 10_000");
-            let present_area: u16 = region
-                .quantities
-                .iter()
-                .copied()
-                .map(u16::from)
-                .zip(areas.iter().copied())
-                .map(|(n, a)| n * a)
-                .sum();
+            let size = region.size / 3;
+            let area = u16::try_from(size.x * size.y).expect("Size cannot be bigger than 10_000");
+            let present_area: u16 = region.quantities.iter().copied().map(u16::from).sum();
             area >= present_area
         })
         .count()

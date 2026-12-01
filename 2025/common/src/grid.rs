@@ -9,7 +9,7 @@ use image::ImageBuffer;
 use itertools::Itertools;
 use tap::prelude::*;
 
-#[derive(Debug, PartialEq, Eq, Clone)]
+#[derive(Debug, PartialEq, Eq, Clone, Hash)]
 pub struct Grid<T> {
     items: Vec<T>,
     size: IVec2,
