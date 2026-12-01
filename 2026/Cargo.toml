@@ -2,6 +2,7 @@
 
 members = [
   "common",
+  "day-01"
 ]
 
 resolver = "3"
