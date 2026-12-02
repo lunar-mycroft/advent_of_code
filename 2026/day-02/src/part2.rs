@@ -1,7 +1,3 @@
-use std::collections::HashMap;
-
-use tap::prelude::*;
-
 use crate::{Puzzle, Waypoint};
 
 #[must_use]
@@ -10,8 +6,8 @@ pub fn process(puzzle: Puzzle) -> u16 {
     let counts = puzzle
         .program
         .into_iter()
-        .fold(HashMap::with_capacity(6), |mut map, waypoint| {
-            *map.entry(waypoint).or_insert(0u16) += 1;
+        .fold([0u16; 6], |mut map, waypoint| {
+            map[waypoint.as_usize()] += 1;
             map
         });
     let mut current = Waypoint::Red;
@@ -24,7 +20,8 @@ pub fn process(puzzle: Puzzle) -> u16 {
         Waypoint::Orange,
     ]
     .into_iter()
-    .filter_map(|canidate| (canidate, counts.get(&canidate).copied()?).pipe(Some))
+    .map(|canidate| (canidate, counts[canidate.as_usize()]))
+    .filter(|(_, count)| *count > 0)
     .map(|(waypoint, count)| current.move_to(waypoint) + (count - 1) * 6)
     .sum::<u16>()
 }
