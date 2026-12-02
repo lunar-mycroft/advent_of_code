@@ -1,20 +1,14 @@
-use tap::prelude::*;
-
 use crate::Puzzle;
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u16 {
-    let (mut current, mut distance) = (crate::Waypoint::Red, 0);
-    for waypoint in puzzle.program {
-        distance += match (waypoint as i8 - current as i8).rem_euclid(6) {
-            ..0 => unreachable!(),
-            0 => 6u16,
-            delta => u16::try_from(delta).expect("unknown to be positive"),
-        };
-        current = waypoint;
-    }
-    distance
+    let mut current = crate::Waypoint::Red;
+    puzzle
+        .program
+        .into_iter()
+        .map(|waypoint| current.move_to(waypoint))
+        .sum()
 }
 
 #[cfg(test)]

@@ -20,6 +20,18 @@ enum Waypoint {
     Violet = 5,
 }
 
+impl Waypoint {
+    fn move_to(&mut self, other: Self) -> u16 {
+        let distance = match (other as i8 - *self as i8).rem_euclid(6) {
+            ..0 => unreachable!(),
+            0 => 6u16,
+            distance => u16::try_from(distance).expect("unknown to be positive"),
+        };
+        *self = other;
+        distance
+    }
+}
+
 impl std::str::FromStr for Puzzle {
     type Err = color_eyre::Report;
 
@@ -38,21 +50,6 @@ impl std::str::FromStr for Puzzle {
             })
             .try_collect()
             .map(|program| Self { program })
-    }
-}
-
-impl Waypoint {
-    #[must_use]
-    fn from_i8(i: i8) -> Option<Self> {
-        match i {
-            0 => Some(Self::Red),
-            1 => Some(Self::Orange),
-            2 => Some(Self::Yellow),
-            3 => Some(Self::Green),
-            4 => Some(Self::Blue),
-            5 => Some(Self::Violet),
-            _ => None,
-        }
     }
 }
 

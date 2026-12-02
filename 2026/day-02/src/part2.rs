@@ -2,49 +2,31 @@ use std::collections::HashMap;
 
 use tap::prelude::*;
 
-use crate::Puzzle;
+use crate::{Puzzle, Waypoint};
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u16 {
-    let mut counts =
-        puzzle
-            .program
-            .into_iter()
-            .fold(HashMap::with_capacity(6), |mut map, waypoint| {
-                *map.entry(waypoint).or_insert(0u16) += 1;
-                map
-            });
-    let (mut current, mut distance) = (
-        crate::Waypoint::Red,
-        if counts.contains_key(&crate::Waypoint::Red) {
-            6
-        } else {
-            0
-        },
-    );
-    loop {
-        distance += match counts.remove(&current) {
-            None => match (0i8..6)
-                .rev()
-                .filter_map(crate::Waypoint::from_i8)
-                .find(|w| counts.contains_key(w))
-            {
-                Some(waypoint) => {
-                    let delta = match (waypoint as i8 - current as i8).rem_euclid(6) {
-                        ..0 => unreachable!(),
-                        0 => 6u16,
-                        delta => u16::try_from(delta).expect("unknown to be positive"),
-                    };
-                    current = waypoint;
-                    delta
-                }
-                None => break,
-            },
-            Some(n) => (n - 1) * 6,
-        }
-    }
-    distance
+    let counts = puzzle
+        .program
+        .into_iter()
+        .fold(HashMap::with_capacity(6), |mut map, waypoint| {
+            *map.entry(waypoint).or_insert(0u16) += 1;
+            map
+        });
+    let mut current = Waypoint::Red;
+    counts.get(&Waypoint::Red).copied().unwrap_or(0) * 6
+        + [
+            Waypoint::Violet,
+            Waypoint::Blue,
+            Waypoint::Green,
+            Waypoint::Yellow,
+            Waypoint::Orange,
+        ]
+        .into_iter()
+        .filter_map(|canidate| (canidate, counts.get(&canidate).copied()?).pipe(Some))
+        .map(|(waypoint, count)| current.move_to(waypoint) + (count - 1) * 6)
+        .sum::<u16>()
 }
 
 #[cfg(test)]
