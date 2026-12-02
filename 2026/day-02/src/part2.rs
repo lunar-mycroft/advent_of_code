@@ -15,18 +15,18 @@ pub fn process(puzzle: Puzzle) -> u16 {
             map
         });
     let mut current = Waypoint::Red;
-    counts.get(&Waypoint::Red).copied().unwrap_or(0) * 6
-        + [
-            Waypoint::Violet,
-            Waypoint::Blue,
-            Waypoint::Green,
-            Waypoint::Yellow,
-            Waypoint::Orange,
-        ]
-        .into_iter()
-        .filter_map(|canidate| (canidate, counts.get(&canidate).copied()?).pipe(Some))
-        .map(|(waypoint, count)| current.move_to(waypoint) + (count - 1) * 6)
-        .sum::<u16>()
+    [
+        Waypoint::Red,
+        Waypoint::Violet,
+        Waypoint::Blue,
+        Waypoint::Green,
+        Waypoint::Yellow,
+        Waypoint::Orange,
+    ]
+    .into_iter()
+    .filter_map(|canidate| (canidate, counts.get(&canidate).copied()?).pipe(Some))
+    .map(|(waypoint, count)| current.move_to(waypoint) + (count - 1) * 6)
+    .sum::<u16>()
 }
 
 #[cfg(test)]
