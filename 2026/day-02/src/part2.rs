@@ -2,28 +2,14 @@ use crate::{Puzzle, Waypoint};
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
-pub fn process(puzzle: Puzzle) -> u16 {
-    let counts = puzzle
+pub fn process(mut puzzle: Puzzle) -> u16 {
+    puzzle
         .program
-        .into_iter()
-        .fold([0u16; 6], |mut map, waypoint| {
-            map[waypoint.as_usize()] += 1;
-            map
+        .sort_unstable_by_key(|waypoint| match *waypoint as i8 {
+            0 => -6,
+            w => -w,
         });
-    let mut current = Waypoint::Red;
-    [
-        Waypoint::Red,
-        Waypoint::Violet,
-        Waypoint::Blue,
-        Waypoint::Green,
-        Waypoint::Yellow,
-        Waypoint::Orange,
-    ]
-    .into_iter()
-    .map(|canidate| (canidate, counts[canidate.as_usize()]))
-    .filter(|(_, count)| *count > 0)
-    .map(|(waypoint, count)| current.move_to(waypoint) + (count - 1) * 6)
-    .sum::<u16>()
+    crate::part1::process(puzzle)
 }
 
 #[cfg(test)]
