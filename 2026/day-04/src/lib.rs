@@ -9,23 +9,12 @@ pub struct Puzzle {
     lines: Box<[&'static str]>,
 }
 
-pub fn shortest_program(barcode: &[u8], buff: &mut Vec<u8>) -> usize {
-    if barcode.iter().all(|&c| c == b'?') {
-        return 1;
-    }
+fn shortest_program(barcode: &[u8]) -> usize {
     (1..barcode.len())
         .find(|&len| {
-            buff.clear();
-            buff.extend(barcode.iter().take(len));
-            barcode[len..].iter().enumerate().all(|(idx, &target)| {
-                match (target, buff[idx % len]) {
-                    (b'?', _) => true,
-                    (target, b'?') => {
-                        buff[idx % len] = target;
-                        true
-                    }
-                    (target, actual) => target == actual,
-                }
+            (0..len).all(|idx| {
+                let mut iter = barcode[idx..].iter().step_by(len).filter(|&&c| c != b'?');
+                iter.next().is_none_or(|&first| iter.all(|&c| c == first))
             })
         })
         .unwrap_or(barcode.len())
@@ -94,6 +83,6 @@ mod tests {
     #[case::illegible7(b"???????", 1)]
     #[case::illegible8(b"????????", 1)]
     fn finds_example(#[case] line: &[u8], #[case] expected: usize) {
-        assert_eq!(shortest_program(line, &mut Vec::with_capacity(8)), expected);
+        assert_eq!(shortest_program(line), expected);
     }
 }
