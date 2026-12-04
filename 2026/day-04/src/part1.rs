@@ -6,7 +6,7 @@ pub fn process(Puzzle { lines }: Puzzle) -> usize {
     lines.into_iter().map(shortest_program).sum()
 }
 
-fn shortest_program(barcode: &str) -> usize {
+pub(crate) fn shortest_program(barcode: &str) -> usize {
     let mut buff = Vec::with_capacity(barcode.len());
     if barcode.chars().all(|c| c == '?') {
         return 1;
