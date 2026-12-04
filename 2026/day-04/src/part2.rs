@@ -6,7 +6,10 @@ use crate::{Puzzle, shortest_program};
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(Puzzle { lines }: Puzzle) -> usize {
     let barcode = lines.join("");
-    shortest_program(&barcode, &mut barcode.len().pipe(Vec::with_capacity))
+    shortest_program(
+        barcode.as_bytes(),
+        &mut barcode.len().pipe(Vec::with_capacity),
+    )
 }
 
 #[cfg(test)]

@@ -9,18 +9,18 @@ pub struct Puzzle {
     lines: Box<[&'static str]>,
 }
 
-pub fn shortest_program(barcode: &str, buff: &mut Vec<char>) -> usize {
-    if barcode.chars().all(|c| c == '?') {
+pub fn shortest_program(barcode: &[u8], buff: &mut Vec<u8>) -> usize {
+    if barcode.iter().all(|&c| c == b'?') {
         return 1;
     }
     (1..barcode.len())
         .find(|&len| {
             buff.clear();
-            buff.extend(barcode.chars().take(len));
-            barcode[len..].chars().enumerate().all(|(idx, target)| {
+            buff.extend(barcode.iter().take(len));
+            barcode[len..].iter().enumerate().all(|(idx, &target)| {
                 match (target, buff[idx % len]) {
-                    ('?', _) => true,
-                    (target, '?') => {
+                    (b'?', _) => true,
+                    (target, b'?') => {
                         buff[idx % len] = target;
                         true
                     }
@@ -35,6 +35,7 @@ impl std::str::FromStr for Puzzle {
     type Err = color_eyre::Report;
 
     fn from_str(s: &str) -> color_eyre::Result<Self> {
+        color_eyre::eyre::ensure!(s.is_ascii(), "Non-ascii input");
         Self {
             lines: s
                 .to_string()
@@ -75,20 +76,24 @@ mod tests {
     use super::*;
 
     #[rstest]
-    #[case("rgbrgbrgbr", 3)]
-    #[case("?rv", 2)]
-    #[case("o??v???y", 5)]
-    #[case("??bg?v??", 4)]
-    #[case("??b?????", 1)]
-    #[case::illegible1("?", 1)]
-    #[case::illegible2("??", 1)]
-    #[case::illegible3("???", 1)]
-    #[case::illegible4("????", 1)]
-    #[case::illegible5("?????", 1)]
-    #[case::illegible6("??????", 1)]
-    #[case::illegible7("???????", 1)]
-    #[case::illegible8("????????", 1)]
-    fn finds_example(#[case] line: &str, #[case] expected: usize) {
+    #[case(b"rgbrgbrgbr", 3)]
+    #[case(b"?rv", 2)]
+    #[case(b"o??v???y", 5)]
+    #[case(b"??bg?v??", 4)]
+    #[case(b"??b?????", 1)]
+    #[case(
+        b"rro???g?g?????r???????g???yy?v?o???vb?g???y??v?or????r?o????????r??v?r",
+        16
+    )]
+    #[case::illegible1(b"?", 1)]
+    #[case::illegible2(b"??", 1)]
+    #[case::illegible3(b"???", 1)]
+    #[case::illegible4(b"????", 1)]
+    #[case::illegible5(b"?????", 1)]
+    #[case::illegible6(b"??????", 1)]
+    #[case::illegible7(b"???????", 1)]
+    #[case::illegible8(b"????????", 1)]
+    fn finds_example(#[case] line: &[u8], #[case] expected: usize) {
         assert_eq!(shortest_program(line, &mut Vec::with_capacity(8)), expected);
     }
 }

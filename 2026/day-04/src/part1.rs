@@ -6,7 +6,7 @@ pub fn process(Puzzle { lines }: Puzzle) -> usize {
     let mut buff = Vec::with_capacity(8);
     lines
         .into_iter()
-        .map(|barcode| shortest_program(barcode, &mut buff))
+        .map(|barcode| shortest_program(barcode.as_bytes(), &mut buff))
         .sum()
 }
 
