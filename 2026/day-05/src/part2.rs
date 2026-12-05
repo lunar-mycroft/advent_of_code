@@ -4,7 +4,7 @@ use crate::Puzzle;
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u32 {
     let (mut seen, mut todo, mut out) = (
-        vec![false; 10_000],
+        [false; 10_000],
         std::collections::VecDeque::with_capacity(1_000),
         0u32,
     );

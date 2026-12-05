@@ -1,5 +1,3 @@
-use std::collections::HashSet;
-
 use itertools::Itertools as _;
 use tap::prelude::*;
 
@@ -9,25 +7,6 @@ pub mod part2;
 #[derive(Debug)]
 pub struct Puzzle {
     buttons: Box<[Instruction]>,
-}
-
-impl Puzzle {
-    fn press_all_buttons(&self, states: &mut HashSet<u32>, new_buff: &mut Vec<u32>) -> bool {
-        new_buff.clear();
-        new_buff.reserve(states.len());
-        for digits in states.iter().copied() {
-            new_buff.extend(
-                self.buttons
-                    .iter()
-                    .copied()
-                    .map(|btn| btn.press(digits))
-                    .filter(|&n| n < 10_000),
-            );
-        }
-        let old_len = states.len();
-        states.extend(new_buff.iter().copied());
-        old_len != states.len()
-    }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]

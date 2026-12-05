@@ -1,21 +1,27 @@
-use std::collections::HashSet;
-
-use tap::prelude::*;
-
 use crate::Puzzle;
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u32 {
-    let (mut found, mut new) = (
-        HashSet::new(),
-        puzzle.buttons.len().pipe(Vec::with_capacity),
-    );
-    found.insert(0);
+    let (mut found, mut sum) = ([false; 1000], 0u32);
+    found[0] = true;
     for _ in 0..3 {
-        puzzle.press_all_buttons(&mut found, &mut new);
+        let mut new_found = found;
+        for digit in 0..1000 {
+            if !found[digit as usize] {
+                continue;
+            }
+            for &btn in &puzzle.buttons {
+                let new = btn.press(digit);
+                if !new_found[new as usize] {
+                    new_found[new as usize] = true;
+                    sum += new;
+                }
+            }
+        }
+        found = new_found;
     }
-    found.into_iter().sum()
+    sum
 }
 
 #[cfg(test)]
