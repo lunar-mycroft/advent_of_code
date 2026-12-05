@@ -1,6 +1,5 @@
 use std::collections::HashSet;
 
-use itertools::Itertools;
 use tap::prelude::*;
 
 use crate::Puzzle;
@@ -43,7 +42,7 @@ mod tests {
 
     #[rstest]
     #[case::example("example.txt", 35_332_647)]
-    #[case::puzzle("input.txt", 0)]
+    #[case::puzzle("input.txt", 41_361_389)]
     fn finds_solution(#[case] input_path: &str, #[case] expected: u32) -> Result<()> {
         let input: Puzzle = common::read_input!(input_path).parse()?;
         let output = process(input);
