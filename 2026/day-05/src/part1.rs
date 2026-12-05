@@ -13,7 +13,7 @@ pub fn process(puzzle: Puzzle) -> u32 {
     );
     found.insert(0);
     for _ in 0..3 {
-        puzzle.can_reach_new_state(&mut found, &mut new);
+        puzzle.press_all_buttons(&mut found, &mut new);
     }
     found.into_iter().sum()
 }

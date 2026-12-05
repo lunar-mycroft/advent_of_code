@@ -1,19 +1,27 @@
-use std::collections::HashSet;
-
-use tap::prelude::*;
-
 use crate::Puzzle;
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u32 {
-    let (mut found, mut new) = (
-        HashSet::new(),
-        puzzle.buttons.len().pipe(Vec::with_capacity),
+    let (mut seen, mut todo, mut out) = (
+        vec![false; 10_000],
+        std::collections::VecDeque::with_capacity(1_000),
+        0u32,
     );
-    found.insert(0);
-    while puzzle.can_reach_new_state(&mut found, &mut new) {}
-    found.into_iter().sum()
+    todo.push_back(0u32);
+    seen[0] = true;
+
+    while let Some(digits) = todo.pop_front() {
+        for &button in &puzzle.buttons {
+            let next = button.press(digits);
+            if next < 10_000 && !seen[next as usize] {
+                todo.push_back(next);
+                seen[next as usize] = true;
+                out += next;
+            }
+        }
+    }
+    out
 }
 
 #[cfg(test)]

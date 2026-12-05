@@ -8,11 +8,11 @@ pub mod part2;
 
 #[derive(Debug)]
 pub struct Puzzle {
-    buttons: Box<[Button]>,
+    buttons: Box<[Instruction]>,
 }
 
 impl Puzzle {
-    fn can_reach_new_state(&self, states: &mut HashSet<u32>, new_buff: &mut Vec<u32>) -> bool {
+    fn press_all_buttons(&self, states: &mut HashSet<u32>, new_buff: &mut Vec<u32>) -> bool {
         new_buff.clear();
         new_buff.reserve(states.len());
         for digits in states.iter().copied() {
@@ -20,33 +20,7 @@ impl Puzzle {
                 self.buttons
                     .iter()
                     .copied()
-                    .map(|inst| match inst {
-                        Button::Append(a) => digits * 10 + u32::from(a),
-                        Button::Mul(a) => digits * u32::from(a),
-                        Button::Div(a) => digits / u32::from(a),
-                        Button::Replace(a, b) if u32::from(a) == digits => u32::from(b),
-                        Button::Replace(a, b) => {
-                            let (mut new, mut mag, mut digits) = (0u32, 1u32, digits);
-                            while digits != 0 {
-                                let d = digits % 10;
-                                new += if d == u32::from(a) { u32::from(b) } else { d } * mag;
-                                digits /= 10;
-                                mag *= 10;
-                            }
-                            new
-                        }
-                        Button::Oct => {
-                            let (mut mag, mut new, mut digits) = (1u32, 0u32, digits);
-                            while digits > 0 {
-                                let d = digits & 7;
-                                digits >>= 3;
-                                new += mag * d;
-                                mag *= 10;
-                            }
-                            new
-                        }
-                        Button::Backspace => digits / 10,
-                    })
+                    .map(|btn| btn.press(digits))
                     .filter(|&n| n < 10_000),
             );
         }
@@ -57,13 +31,45 @@ impl Puzzle {
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-enum Button {
+enum Instruction {
     Append(u8),
     Mul(u8),
     Div(u8),
     Replace(u8, u8),
     Oct,
     Backspace,
+}
+
+impl Instruction {
+    fn press(self, mut digits: u32) -> u32 {
+        match self {
+            Self::Append(a) => digits * 10 + u32::from(a),
+            Self::Mul(a) => digits * u32::from(a),
+            Self::Div(a) => digits / u32::from(a),
+            Self::Replace(a, b) if u32::from(a) == digits => u32::from(b),
+            Self::Replace(a, b) => {
+                let (mut new, mut mag) = (0u32, 1u32);
+                while digits > 0 {
+                    let d = digits % 10;
+                    new += if d == u32::from(a) { u32::from(b) } else { d } * mag;
+                    digits /= 10;
+                    mag *= 10;
+                }
+                new
+            }
+            Self::Oct => {
+                let (mut mag, mut new) = (1u32, 0u32);
+                while digits > 0 {
+                    let d = digits & 7;
+                    digits >>= 3;
+                    new += mag * d;
+                    mag *= 10;
+                }
+                new
+            }
+            Self::Backspace => digits / 10,
+        }
+    }
 }
 
 impl std::str::FromStr for Puzzle {
@@ -81,14 +87,14 @@ impl std::str::FromStr for Puzzle {
             .trim_end_matches(']')
             .split("] [")
             .map(|s| match s.as_bytes() {
-                [a @ b'0'..=b'9'] => Button::Append(a - b'0').pipe(Ok),
-                [b'*', a @ b'0'..=b'9'] => Button::Mul(a - b'0').pipe(Ok),
-                [b'/', a @ b'0'..=b'9'] => Button::Div(a - b'0').pipe(Ok),
+                [a @ b'0'..=b'9'] => Instruction::Append(a - b'0').pipe(Ok),
+                [b'*', a @ b'0'..=b'9'] => Instruction::Mul(a - b'0').pipe(Ok),
+                [b'/', a @ b'0'..=b'9'] => Instruction::Div(a - b'0').pipe(Ok),
                 [a @ b'0'..=b'9', b'-', b'>', b @ b'0'..=b'9'] => {
-                    Button::Replace(a - b'0', b - b'0').pipe(Ok)
+                    Instruction::Replace(a - b'0', b - b'0').pipe(Ok)
                 }
-                b"oct" => Ok(Button::Oct),
-                b"bksp" => Ok(Button::Backspace),
+                b"oct" => Ok(Instruction::Oct),
+                b"bksp" => Ok(Instruction::Backspace),
                 _ => color_eyre::eyre::bail!("[{s}] is not a valid instruction"),
             })
             .try_collect()
