@@ -13,10 +13,8 @@ pub fn process(puzzle: Puzzle) -> u32 {
             }
             for &btn in &puzzle.buttons {
                 let new = btn.press(digit);
-                if !new_found[new as usize] {
-                    new_found[new as usize] = true;
-                    sum += new;
-                }
+                sum += new * u32::from(!new_found[new as usize]);
+                new_found[new as usize] = true;
             }
         }
         found = new_found;
