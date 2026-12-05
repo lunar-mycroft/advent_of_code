@@ -9,27 +9,10 @@ use crate::Puzzle;
 pub fn process(puzzle: Puzzle) -> u32 {
     let (mut found, mut new) = (
         HashSet::new(),
-        puzzle.instructions.len().pipe(Vec::with_capacity),
+        puzzle.buttons.len().pipe(Vec::with_capacity),
     );
     found.insert(0);
-    loop {
-        new.clear();
-        for n in found.iter().copied() {
-            new.extend(
-                puzzle
-                    .instructions
-                    .iter()
-                    .copied()
-                    .map(|inst| inst.apply(n))
-                    .filter(|&n| n < 10000),
-            );
-        }
-        let prev_len = found.len();
-        found.extend(new.iter().copied());
-        if found.len() == prev_len {
-            break;
-        }
-    }
+    while puzzle.can_reach_new_state(&mut found, &mut new) {}
     found.into_iter().sum()
 }
 
