@@ -1,21 +1,12 @@
 use glam::IVec2;
 use tap::prelude::*;
 
-use crate::Puzzle;
+use crate::PuzzleSummary;
 
-pub const PUZZLE_REF: [IVec2; 3] = [
-    IVec2 { x: 47, y: 30 },
-    IVec2 { x: 29, y: 59 },
-    IVec2 { x: 56, y: 35 },
-];
+pub const PUZZLE_REF: [IVec2; 2] = [IVec2 { x: 47, y: 30 }, IVec2 { x: 29, y: 59 }];
 
 #[allow(clippy::needless_pass_by_value)]
-pub fn process(
-    puzzle: Puzzle,
-    target_id: u16,
-    ref_coords: [IVec2; 3],
-) -> color_eyre::Result<IVec2> {
-    let summary = crate::PuzzleSummary::new(puzzle, target_id)?;
+pub fn process(summary: PuzzleSummary, ref_coords: [IVec2; 2]) -> color_eyre::Result<IVec2> {
     let current_basis = summary.references[1] - summary.references[0];
     let target_basis = ref_coords[1] - ref_coords[0];
     let delta = {
@@ -44,23 +35,19 @@ mod tests {
 
     use super::*;
 
-    const EXAMPLE_REF: [IVec2; 3] = [
-        IVec2 { x: 11, y: 20 },
-        IVec2 { x: 10, y: 22 },
-        IVec2 { x: 12, y: 20 },
-    ];
+    const EXAMPLE_REF: [IVec2; 2] = [IVec2 { x: 11, y: 20 }, IVec2 { x: 10, y: 22 }];
 
     #[rstest]
     #[case::example("example.txt", 7, EXAMPLE_REF, IVec2 { x: 12, y: 22 })]
     #[case::puzzle("input.txt", 2026, PUZZLE_REF, IVec2 { x: 32, y: 50 })]
     fn finds_solution(
         #[case] input_path: &str,
-        #[case] target_node: u16,
-        #[case] ref_coords: [IVec2; 3],
+        #[case] target_id: u16,
+        #[case] ref_coords: [IVec2; 2],
         #[case] expected: IVec2,
     ) -> Result<()> {
-        let input: Puzzle = common::read_input!(input_path).parse()?;
-        let output = process(input, target_node, ref_coords)?;
+        let input: crate::Puzzle = common::read_input!(input_path).parse()?;
+        let output = process(PuzzleSummary::new(input, target_id)?, ref_coords)?;
         assert_eq!(output, expected);
         Ok(())
     }

@@ -16,11 +16,11 @@ pub struct Puzzle {
 pub struct PuzzleSummary {
     center: u16,
     target: IVec2,
-    references: [IVec2; 3],
+    references: [IVec2; 2],
 }
 
 impl PuzzleSummary {
-    fn new(Puzzle { nodes }: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
+    pub fn new(Puzzle { nodes }: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
         let side = nodes.len().isqrt();
         let center_point = IVec2 {
             x: i32::try_from(side / 2)?,
@@ -34,7 +34,7 @@ impl PuzzleSummary {
         let (mut center, mut target, mut references, mut found) =
             (None::<u16>, None::<IVec2>, [None::<IVec2>; 3], 0);
         let mut visit_node = |n: u16, p: IVec2| {
-            if (1..=3).contains(&n) {
+            if (1..=2).contains(&n) {
                 ensure!(
                     references[(n - 1) as usize].replace(p).is_none(),
                     "Tried to set reference {n} twice"
@@ -49,7 +49,7 @@ impl PuzzleSummary {
                 ensure!(center.replace(n).is_none(), "Tried to set target twice");
                 found += 1;
             }
-            Ok(found == 5)
+            Ok(found == 4)
         };
         let origin_node = nodes
             .iter()
@@ -117,7 +117,6 @@ impl PuzzleSummary {
             references: [
                 references[0].ok_or_eyre("Missing node 1")?,
                 references[1].ok_or_eyre("Missing reference 2")?,
-                references[2].ok_or_eyre("Missing reference 3")?,
             ],
         }
         .pipe(Ok)

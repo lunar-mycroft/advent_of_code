@@ -22,17 +22,21 @@ fn part1(bencher: divan::Bencher) {
         .bench_values(|res| {
             res.expect("parsing to suceed")
                 .pipe(divan::black_box)
-                .pipe(part1::process)
+                .pipe(|puzzle| part1::process(puzzle, 2026))
         });
 }
 
-#[divan::bench]
+#[divan::bench(sample_size = 100)]
 fn part2(bencher: divan::Bencher) {
     bencher
-        .with_inputs(|| common::read_input!("input.txt").parse::<Puzzle>())
+        .with_inputs(|| {
+            common::read_input!("input.txt")
+                .parse()
+                .and_then(|puzzle| PuzzleSummary::new(puzzle, 2026))
+        })
         .bench_values(|res| {
             res.expect("parsing to suceed")
                 .pipe(divan::black_box)
-                .pipe(|puzzle| part2::process(puzzle, 2026, part2::PUZZLE_REF))
+                .pipe(|summary| part2::process(summary, part2::PUZZLE_REF))
         });
 }
