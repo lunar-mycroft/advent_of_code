@@ -29,11 +29,7 @@ fn part1(bencher: divan::Bencher) {
 #[divan::bench]
 fn part2(bencher: divan::Bencher) {
     bencher
-        .with_inputs(|| {
-            common::read_input!("input.txt")
-                .parse::<Puzzle>()
-                .map(divan::black_box)
-        })
+        .with_inputs(|| common::read_input!("input.txt").parse::<Puzzle>())
         .bench_values(|res| {
             res.expect("parsing to suceed")
                 .pipe(divan::black_box)
