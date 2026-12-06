@@ -83,6 +83,7 @@ impl PuzzleSummary {
         for &(n, p) in &buff {
             visit_node(n, p)?;
         }
+        // fill the remaining rows
         for _ in 1..side {
             for (n, p) in &mut buff {
                 *p += IVec2::Y;
@@ -96,7 +97,6 @@ impl PuzzleSummary {
                 }
             }
         }
-        // fill the remaining rows
         Self {
             center: center.take().ok_or_eyre("Missing center")?,
             target: target.take().ok_or_eyre("Missing target")?,
