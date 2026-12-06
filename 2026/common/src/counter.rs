@@ -41,6 +41,20 @@ where
     pub fn counts(&self) -> std::iter::Copied<std::collections::hash_map::Values<'_, K, usize>> {
         self.0.values().copied()
     }
+
+    #[inline]
+    pub fn get(&self, key: &K) -> usize {
+        self.0.get(key).copied().unwrap_or(0)
+    }
+
+    pub fn contains_key(&self, key: &K) -> bool {
+        self.0.contains_key(key)
+    }
+
+    #[must_use]
+    pub fn into_inner(self) -> HashMap<K, usize> {
+        self.0
+    }
 }
 
 impl<K> Extend<K> for Counter<K>

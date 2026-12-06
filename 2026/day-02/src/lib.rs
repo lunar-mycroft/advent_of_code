@@ -21,12 +21,6 @@ enum Waypoint {
 }
 
 impl Waypoint {
-    #[must_use]
-    #[allow(clippy::cast_sign_loss, reason = "Known to be >= 0")]
-    fn as_usize(self) -> usize {
-        (self as i8) as usize
-    }
-
     fn move_to(&mut self, other: Self) -> u16 {
         let distance = match (other as i8 - *self as i8).rem_euclid(6) {
             ..0 => unreachable!(),
