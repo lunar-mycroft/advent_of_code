@@ -2,7 +2,6 @@ use std::collections::{HashMap, HashSet};
 
 use color_eyre::eyre::{OptionExt, ensure};
 use glam::IVec2;
-use itertools::Itertools;
 use tap::prelude::*;
 
 pub mod part1;
@@ -21,15 +20,15 @@ pub struct PuzzleSummary {
 
 impl PuzzleSummary {
     pub fn new(Puzzle { nodes }: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
-        let side = nodes.len().isqrt();
+        let side_len = nodes.len().isqrt();
+        let side = i32::try_from(side_len)?;
         let center_point = IVec2 {
-            x: i32::try_from(side / 2)?,
-            y: i32::try_from(side / 2)?,
+            x: side / 2,
+            y: side / 2,
         };
-        let (mut coordinates, mut row, mut buff) = (
-            nodes.len().pipe(HashMap::with_capacity),
-            Vec::with_capacity(side),
-            Vec::with_capacity(side),
+        let (mut coordinates, mut buff) = (
+            nodes.len().pipe(HashSet::with_capacity),
+            Vec::with_capacity(side_len),
         );
         let (mut center, mut target, mut references, mut found) =
             (None::<u16>, None::<IVec2>, [None::<IVec2>; 3], 0);
@@ -56,12 +55,8 @@ impl PuzzleSummary {
             .filter_map(|(&node, edges)| (edges.len() == 2).then_some(node))
             .min()
             .ok_or_eyre("Missing corner")?;
-        visit_node(origin_node, IVec2::ZERO)?;
-
-        coordinates.insert(origin_node, IVec2::ZERO);
-        row.push(origin_node);
-        coordinates.insert(origin_node, IVec2::ZERO);
-        row.push(origin_node);
+        coordinates.insert(origin_node);
+        buff.push((origin_node, IVec2::ZERO));
         {
             let (mut coord, mut node) = (
                 IVec2::X,
@@ -72,50 +67,41 @@ impl PuzzleSummary {
                     .ok_or_eyre("Corner had no edges")?,
             );
             loop {
-                coordinates.insert(node, coord);
-                visit_node(node, coord).and_then(|finished| {
-                    ensure!(!finished, "Finished on initial row");
-                    Ok(())
-                })?;
-                row.push(node);
+                buff.push((node, coord));
+                coordinates.insert(node);
                 if nodes[&node].len() == 2 {
                     break;
                 }
                 coord += IVec2::X;
                 node = *nodes[&node]
                     .iter()
-                    .filter(|&node| !coordinates.contains_key(node))
+                    .filter(|&node| !coordinates.contains(node))
                     .min_by_key(|&node| nodes[node].len())
                     .expect("To find a next node");
             }
         }
-        // fill the remaining rows
-        while !row.is_empty() {
-            buff.clear();
-            row.iter()
-                .flat_map(|node| {
-                    nodes[node]
-                        .iter()
-                        .filter(|&n| !coordinates.contains_key(n))
-                        .map(|&n| (n, coordinates[node] + IVec2::Y))
-                })
-                .pipe(|it| buff.extend(it));
-            row.clear();
-            row.extend(buff.iter().map(|(n, _)| *n));
-            coordinates.extend(buff.iter().copied());
-            if buff
-                .iter()
-                .map(|&(n, p)| visit_node(n, p))
-                .process_results(|mut it| it.any(std::convert::identity))?
-            {
-                break;
+        for &(n, p) in &buff {
+            visit_node(n, p)?;
+        }
+        for _ in 1..side {
+            for (n, p) in &mut buff {
+                *p += IVec2::Y;
+                *n = *nodes[n]
+                    .iter()
+                    .find(|&n| !coordinates.contains(n))
+                    .unwrap_or(n);
+                coordinates.insert(*n);
+                if visit_node(*n, *p)? {
+                    break;
+                }
             }
         }
+        // fill the remaining rows
         Self {
             center: center.take().ok_or_eyre("Missing center")?,
             target: target.take().ok_or_eyre("Missing target")?,
             references: [
-                references[0].ok_or_eyre("Missing node 1")?,
+                references[0].ok_or_eyre("Missing reference 1")?,
                 references[1].ok_or_eyre("Missing reference 2")?,
             ],
         }
