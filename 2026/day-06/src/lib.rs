@@ -19,17 +19,15 @@ pub struct PuzzleSummary {
 }
 
 impl PuzzleSummary {
-    pub fn new(Puzzle { nodes }: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
-        let side_len = nodes.len().isqrt();
+    #[allow(clippy::needless_pass_by_value)]
+    pub fn new(puzzle: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
+        let side_len = puzzle.nodes.len().isqrt();
         let side = i32::try_from(side_len)?;
         let center_point = IVec2 {
             x: side / 2,
             y: side / 2,
         };
-        let (mut coordinates, mut buff) = (
-            nodes.len().pipe(HashSet::with_capacity),
-            Vec::with_capacity(side_len),
-        );
+        let (mut seen, mut buff) = ([false; 2048], Vec::with_capacity(side_len));
         let (mut center, mut target, mut references, mut found) =
             (None::<u16>, None::<IVec2>, [None::<IVec2>; 3], 0);
         let mut visit_node = |n: u16, p: IVec2| {
@@ -50,17 +48,19 @@ impl PuzzleSummary {
             }
             Ok(found == 4)
         };
-        let origin_node = nodes
+
+        let origin_node = puzzle
+            .nodes
             .iter()
             .filter_map(|(&node, edges)| (edges.len() == 2).then_some(node))
             .min()
             .ok_or_eyre("Missing corner")?;
-        coordinates.insert(origin_node);
+        seen[origin_node as usize] = true;
         buff.push((origin_node, IVec2::ZERO));
         {
             let (mut coord, mut node) = (
                 IVec2::X,
-                nodes[&origin_node]
+                puzzle.nodes[&origin_node]
                     .iter()
                     .copied()
                     .min()
@@ -68,15 +68,15 @@ impl PuzzleSummary {
             );
             loop {
                 buff.push((node, coord));
-                coordinates.insert(node);
-                if nodes[&node].len() == 2 {
+                seen[node as usize] = true;
+                if puzzle.nodes[&node].len() == 2 {
                     break;
                 }
                 coord += IVec2::X;
-                node = *nodes[&node]
+                node = *puzzle.nodes[&node]
                     .iter()
-                    .filter(|&node| !coordinates.contains(node))
-                    .min_by_key(|&node| nodes[node].len())
+                    .filter(|&node| !seen[*node as usize])
+                    .min_by_key(|&node| puzzle.nodes[node].len())
                     .expect("To find a next node");
             }
         }
@@ -86,11 +86,11 @@ impl PuzzleSummary {
         for _ in 1..side {
             for (n, p) in &mut buff {
                 *p += IVec2::Y;
-                *n = *nodes[n]
+                *n = *puzzle.nodes[n]
                     .iter()
-                    .find(|&n| !coordinates.contains(n))
+                    .find(|&n| !seen[*n as usize])
                     .unwrap_or(n);
-                coordinates.insert(*n);
+                seen[*n as usize] = true;
                 if visit_node(*n, *p)? {
                     break;
                 }
