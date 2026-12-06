@@ -38,7 +38,7 @@ pub fn process(puzzle: Puzzle) -> u16 {
             }
         }
     }
-    assert_eq!(
+    debug_assert_eq!(
         distances.len(),
         puzzle.nodes.len(),
         "distances not filled in`"
