@@ -1,7 +1,8 @@
-use std::collections::{HashMap, HashSet};
+use std::collections::HashMap;
 
 use color_eyre::eyre::{OptionExt, ensure};
 use glam::IVec2;
+use itertools::Itertools;
 use tap::prelude::*;
 
 pub mod part1;
@@ -9,7 +10,8 @@ pub mod part2;
 
 #[derive(Debug)]
 pub struct Puzzle {
-    nodes: HashMap<u16, HashSet<u16>>,
+    nodes: Box<[heapless::Vec<u16, 4, u8>]>,
+    count: usize,
 }
 
 pub struct PuzzleSummary {
@@ -21,7 +23,7 @@ pub struct PuzzleSummary {
 impl PuzzleSummary {
     #[allow(clippy::needless_pass_by_value)]
     pub fn new(puzzle: Puzzle, target_id: u16) -> color_eyre::Result<Self> {
-        let side_len = puzzle.nodes.len().isqrt();
+        let side_len = puzzle.count.isqrt();
         let side = i32::try_from(side_len)?;
         let center_point = IVec2 {
             x: side / 2,
@@ -52,7 +54,8 @@ impl PuzzleSummary {
         let origin_node = puzzle
             .nodes
             .iter()
-            .filter_map(|(&node, edges)| (edges.len() == 2).then_some(node))
+            .zip(0u16..)
+            .filter_map(|(edges, node)| (edges.len() == 2).then_some(node))
             .min()
             .ok_or_eyre("Missing corner")?;
         seen[origin_node as usize] = true;
@@ -60,7 +63,7 @@ impl PuzzleSummary {
         {
             let (mut coord, mut node) = (
                 IVec2::X,
-                puzzle.nodes[&origin_node]
+                puzzle.nodes[origin_node as usize]
                     .iter()
                     .copied()
                     .min()
@@ -69,14 +72,14 @@ impl PuzzleSummary {
             loop {
                 buff.push((node, coord));
                 seen[node as usize] = true;
-                if puzzle.nodes[&node].len() == 2 {
+                if puzzle.nodes[node as usize].len() == 2 {
                     break;
                 }
                 coord += IVec2::X;
-                node = *puzzle.nodes[&node]
+                node = *puzzle.nodes[node as usize]
                     .iter()
                     .filter(|&node| !seen[*node as usize])
-                    .min_by_key(|&node| puzzle.nodes[node].len())
+                    .min_by_key(|&node| puzzle.nodes[*node as usize].len())
                     .expect("To find a next node");
             }
         }
@@ -87,7 +90,7 @@ impl PuzzleSummary {
         for _ in 1..side {
             for (n, p) in &mut buff {
                 *p += IVec2::Y;
-                *n = *puzzle.nodes[n]
+                *n = *puzzle.nodes[*n as usize]
                     .iter()
                     .find(|&n| !seen[*n as usize])
                     .unwrap_or(n);
@@ -120,24 +123,37 @@ impl std::str::FromStr for Puzzle {
             .flat_map(|(src, snk)| snk.split(',').map(move |snk| (src, snk)))
             .map(|(src, snk)| (src.parse::<u16>()?, snk.parse::<u16>()?).pipe(color_eyre::eyre::Ok))
             .try_fold(
-                HashMap::<_, HashSet<_>>::with_capacity(2048),
+                (0..2048)
+                    .map(|_| heapless::Vec::<u16, 4, u8>::new())
+                    .collect_vec(),
                 |mut map, res| {
                     let (src, snk) = res?;
-                    map.entry(src).or_default().insert(snk);
-                    map.entry(snk).or_default().insert(src);
+                    map[src as usize]
+                        .push(snk)
+                        .ok()
+                        .ok_or_eyre("Node has more than 4 neighbors")?;
+                    map[snk as usize]
+                        .push(src)
+                        .ok()
+                        .ok_or_eyre("Node has more than 4 neighbors")?;
                     Ok(map)
                 },
             )
             .and_then(|nodes| {
-                let side = nodes.len().isqrt();
-                ensure!(side * side == nodes.len(), "Puzzle input not a square");
-                ensure!(
-                    nodes.values().map(HashSet::len).sum::<usize>() == side * (side - 1) * 4,
-                    "Puzzle input not a grid"
-                );
-                Ok(nodes)
+                let (mut node_count, mut edges) = (0usize, 0usize);
+                for e in &nodes {
+                    edges += e.len();
+                    node_count += usize::from(!e.is_empty());
+                }
+                let side = node_count.isqrt();
+                ensure!(side * side == node_count, "Puzzle input not a square");
+                ensure!(edges == side * (side - 1) * 4, "Puzzle input not a grid");
+                Self {
+                    nodes: nodes.into_boxed_slice(),
+                    count: node_count,
+                }
+                .pipe(Ok)
             })
-            .map(|nodes| Self { nodes })
     }
 }
 
