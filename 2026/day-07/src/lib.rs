@@ -10,7 +10,7 @@ type Node = heapless::String<6>;
 
 #[derive(Debug)]
 pub struct Puzzle {
-    instructions: std::collections::HashMap<Node, Instruction>,
+    instructions: Vec<(Node, Instruction)>,
 }
 
 #[derive(Debug)]

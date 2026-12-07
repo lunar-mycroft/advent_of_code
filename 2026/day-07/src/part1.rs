@@ -9,6 +9,7 @@ use crate::{Instruction, Node, Puzzle};
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(Puzzle { instructions }: Puzzle) -> color_eyre::Result<IVec2> {
     let mut cache = instructions.len().pipe(HashMap::with_capacity);
+    let instructions: HashMap<_, _> = instructions.into_iter().collect();
     location_of("SHOVEL", &instructions, &mut cache).ok_or_eyre("Couldn't locate shovel")
 }
 
@@ -40,7 +41,7 @@ mod tests {
 
     #[rstest]
     #[case::example("example.txt", IVec2 { x: 10_185, y: 13_797 })]
-    #[case::puzzle("input.txt", IVec2::ZERO)]
+    #[case::puzzle("input.txt", IVec2 { x: 13_156, y: 13_841 })]
     fn finds_solution(#[case] input_path: &str, #[case] expected: IVec2) -> Result<()> {
         let input: Puzzle = common::read_input!(input_path).parse()?;
         let output = process(input)?;
