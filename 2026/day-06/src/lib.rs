@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use color_eyre::eyre::{OptionExt, ensure};
 use glam::IVec2;
 use itertools::Itertools;
