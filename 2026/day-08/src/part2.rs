@@ -21,9 +21,7 @@ fn convert_index(idx: u64, len: usize) -> usize {
     if idx < len64 {
         return idx.try_into().expect("Known to be in range");
     }
-    let step = (1u64..1_000_000_000)
-        .find(|&n| n * (n + 1) / 2 > (idx - len64))
-        .expect("To find the step number");
+    let step = (8 * (idx - len64) + 1).isqrt().div_ceil(2);
     let start = step - 1;
     let total_len = len64 + step * (step + 1) / 2;
     convert_index(total_len - idx - 1 + start, len)
