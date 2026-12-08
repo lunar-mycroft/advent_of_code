@@ -1,4 +1,4 @@
-use color_eyre::eyre::OptionExt;
+use color_eyre::eyre::{OptionExt, bail};
 use glam::IVec2;
 use itertools::Itertools as _;
 use tap::prelude::*;
@@ -24,36 +24,43 @@ impl std::str::FromStr for Puzzle {
     type Err = color_eyre::Report;
 
     fn from_str(s: &str) -> color_eyre::Result<Self> {
+        let mut tokens = heapless::Vec::<_, 16>::new();
         s.lines()
             .map(str::trim)
             .filter(|s| !s.is_empty())
             .map(|line| {
-                let (node, rest) = line.split_once(" is ").ok_or_eyre("Missing divider")?;
-                let inst = if let Some(rest) = rest.strip_prefix("at ") {
-                    let (x, y) = rest.split_once(',').ok_or_eyre("Missing ','")?;
-                    IVec2 {
-                        x: x.parse()?,
-                        y: y.parse()?,
-                    }
-                    .pipe(Instruction::At)
-                } else if let Some(rest) = rest.strip_prefix("between ") {
-                    let (a, b) = rest
-                        .split_once(" and ")
-                        .ok_or_eyre("Missing and seperator")?;
-                    Instruction::Between(Node::try_from(a)?, Node::try_from(b)?)
-                } else {
-                    let (coords, node) = rest.split_once(" from ").ok_or_eyre("Missing from")?;
-                    let (x, y) = coords.split_once(',').ok_or_eyre("Missing ','")?;
-                    let offset = IVec2 {
-                        x: x.trim_matches('+').parse()?,
-                        y: y.trim_matches('+').parse()?,
-                    };
-                    Instruction::Relative {
-                        offset,
-                        from: Node::try_from(node)?,
-                    }
-                };
-                (Node::try_from(node)?, inst).pipe(Ok)
+                tokens.clear();
+                for tok in line.split([' ', ',']) {
+                    tokens.push(tok).ok().ok_or_eyre("line too long")?;
+                }
+                match tokens[..] {
+                    [id, "is", "at", x, y] => (
+                        Node::try_from(id)?,
+                        IVec2 {
+                            x: x.parse()?,
+                            y: y.parse()?,
+                        }
+                        .pipe(Instruction::At),
+                    )
+                        .pipe(Ok),
+                    [id, "is", x, y, "from", from] => (
+                        Node::try_from(id)?,
+                        Instruction::Relative {
+                            offset: IVec2 {
+                                x: x.trim_matches('+').parse()?,
+                                y: y.trim_matches('+').parse()?,
+                            },
+                            from: Node::try_from(from)?,
+                        },
+                    )
+                        .pipe(Ok),
+                    [id, "is", "between", a, "and", b] => (
+                        Node::try_from(id)?,
+                        Instruction::Between(Node::try_from(a)?, Node::try_from(b)?),
+                    )
+                        .pipe(Ok),
+                    _ => bail!("Invalid line"),
+                }
             })
             .try_collect()
             .map(|instructions| Self { instructions })
