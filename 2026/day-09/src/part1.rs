@@ -4,33 +4,12 @@ use crate::{Puzzle, Tile};
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
-pub fn process(mut puzzle: Puzzle) -> u64 {
-    puzzle = deduce(puzzle);
-    puzzle
-        .tiles
-        .positions()
-        .map(|pos| {
-            (
-                pos,
-                match puzzle.tiles[pos] {
-                    Tile::Obstruction | Tile::Damaged => 0,
-                    Tile::Vertical => 2,
-                    Tile::Horizontal => 3,
-                    Tile::TopLeft => 5,
-                    Tile::TopRight => 7,
-                    Tile::BotLeft => 11,
-                    Tile::BotRight => 13,
-                },
-            )
-        })
-        .map(|(pos, base)| {
-            base * u64::try_from(pos.y + 1000 * pos.x + 1)
-                .expect("position to be in the correct quad")
-        })
-        .sum()
+pub fn process(puzzle: Puzzle) -> u64 {
+    deduce(puzzle).print_cost()
 }
 
-fn deduce(mut puzzle: Puzzle) -> Puzzle {
+#[must_use]
+pub fn deduce(mut puzzle: Puzzle) -> Puzzle {
     loop {
         let mut count = 0;
         for pos in puzzle.tiles.positions() {
@@ -55,59 +34,61 @@ fn deduce(mut puzzle: Puzzle) -> Puzzle {
     puzzle
 }
 
-enum Connection {
-    Yes,
-    No,
-    Maybe,
-}
-
 fn insert_tile(up: Tile, right: Tile, down: Tile, left: Tile) -> Option<Tile> {
-    let by_elim = {
+    let possible = {
         let no_u = matches!(
             up,
-            Tile::Horizontal | Tile::BotLeft | Tile::BotRight | Tile::Obstruction
+            Tile::RightLeft | Tile::UpRight | Tile::UpLeft | Tile::Wall
         );
         let no_r = matches!(
             right,
-            Tile::Vertical | Tile::TopLeft | Tile::BotLeft | Tile::Obstruction
+            Tile::UpDown | Tile::RightDown | Tile::UpRight | Tile::Wall
         );
         let no_d = matches!(
             down,
-            Tile::Horizontal | Tile::TopLeft | Tile::TopRight | Tile::Obstruction
+            Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall
         );
         let no_l = matches!(
             left,
-            Tile::Vertical | Tile::TopRight | Tile::BotRight | Tile::Obstruction
+            Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall
         );
         match (no_u, no_r, no_d, no_l) {
-            (true, true, false, false) => Some(Tile::TopRight),
-            (true, false, true, false) => Some(Tile::Horizontal),
-            (true, false, false, true) => Some(Tile::TopLeft),
-            (false, true, true, false) => Some(Tile::BotRight),
-            (false, true, false, true) => Some(Tile::Vertical),
-            (false, false, true, true) => Some(Tile::BotLeft),
+            (true, true, false, false) => &[Tile::DownLeft][..],
+            (true, false, true, false) => &[Tile::RightLeft],
+            (true, false, false, true) => &[Tile::RightDown],
+            (false, true, true, false) => &[Tile::UpLeft],
+            (false, true, false, true) => &[Tile::UpDown],
+            (false, false, true, true) => &[Tile::UpRight],
+            (true, false, false, false) => &[Tile::RightLeft, Tile::RightDown, Tile::DownLeft],
+            (false, true, false, false) => &[Tile::UpDown, Tile::DownLeft, Tile::UpLeft],
+            (false, false, true, false) => &[Tile::RightLeft, Tile::UpRight, Tile::UpLeft],
+            (false, false, false, true) => &[Tile::UpDown, Tile::RightDown, Tile::UpRight],
+            (false, false, false, false) => &[
+                Tile::RightLeft,
+                Tile::UpDown,
+                Tile::RightDown,
+                Tile::DownLeft,
+                Tile::UpRight,
+                Tile::UpLeft,
+            ],
             (_, true, true, true)
             | (true, true, true, false)
             | (true, true, false, true)
-            | (true, false, true, true) => return None,
-            (false, false, _, false)
-            | (false, true, false, false)
-            | (false, false, false, true)
-            | (true, false, false, false) => None,
+            | (true, false, true, true) => &[],
         }
     };
-    let by_req = {
-        let u = matches!(up, Tile::Vertical | Tile::TopLeft | Tile::TopRight);
-        let r = matches!(right, Tile::Horizontal | Tile::TopRight | Tile::BotRight);
-        let d = matches!(down, Tile::Vertical | Tile::BotLeft | Tile::BotRight);
-        let l = matches!(left, Tile::Horizontal | Tile::TopLeft | Tile::BotLeft);
+    let required = {
+        let u = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
+        let r = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
+        let d = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
+        let l = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
         match (u, r, d, l) {
-            (true, true, false, false) => Some(Tile::BotLeft),
-            (true, false, true, false) => Some(Tile::Vertical),
-            (true, false, false, true) => Some(Tile::BotRight),
-            (false, true, true, false) => Some(Tile::TopLeft),
-            (false, true, false, true) => Some(Tile::Horizontal),
-            (false, false, true, true) => Some(Tile::TopRight),
+            (true, true, false, false) => Some(Tile::UpRight),
+            (true, false, true, false) => Some(Tile::UpDown),
+            (true, false, false, true) => Some(Tile::UpLeft),
+            (false, true, true, false) => Some(Tile::RightDown),
+            (false, true, false, true) => Some(Tile::RightLeft),
+            (false, false, true, true) => Some(Tile::DownLeft),
             (false, false, _, false)
             | (false, false, false, true)
             | (false, true, false, false)
@@ -118,10 +99,12 @@ fn insert_tile(up: Tile, right: Tile, down: Tile, left: Tile) -> Option<Tile> {
             | (false, true, true, true) => return None,
         }
     };
-    match (by_elim, by_req) {
-        (None, None) => None,
-        (None, Some(t)) | (Some(t), None) => Some(t),
-        (Some(a), Some(b)) => (a == b).then_some(a),
+    match (possible, required) {
+        ([] | &[_, _, ..], None) => None,
+        (&[t], None) => Some(t),
+        (arr, Some(t)) if arr.contains(&t) => Some(t),
+        (&[a], Some(b)) if a != b => panic!("Conflicting solution"),
+        (_, Some(_)) => unreachable!(),
     }
 }
 
@@ -146,15 +129,15 @@ mod tests {
     }
 
     #[rstest]
-    #[case(b"#..#", Some(Tile::TopLeft))]
-    #[case(b"##..", Some(Tile::TopRight))]
-    #[case(b"#7.F", Some(Tile::Horizontal))]
-    #[case(b".##.", Some(Tile::BotRight))]
-    #[case(b"..##", Some(Tile::BotLeft))]
-    #[case(b"#.#.", Some(Tile::Horizontal))]
-    #[case(b".#.#", Some(Tile::Vertical))]
-    #[case(b"F.F#", Some(Tile::BotLeft))]
-    #[case(b"L.L#", Some(Tile::TopLeft))]
+    #[case(b"#..#", Some(Tile::RightDown))]
+    #[case(b"##..", Some(Tile::DownLeft))]
+    #[case(b"#7.F", Some(Tile::RightLeft))]
+    #[case(b".##.", Some(Tile::UpLeft))]
+    #[case(b"..##", Some(Tile::UpRight))]
+    #[case(b"#.#.", Some(Tile::RightLeft))]
+    #[case(b".#.#", Some(Tile::UpDown))]
+    #[case(b"F.F#", Some(Tile::UpRight))]
+    #[case(b"L.L#", Some(Tile::RightDown))]
     fn finds_replacement(#[case] neighbors: &[u8], #[case] expected: Option<Tile>) {
         let (up, right, down, left) = neighbors
             .iter()
