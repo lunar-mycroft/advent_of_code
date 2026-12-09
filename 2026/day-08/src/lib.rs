@@ -46,12 +46,13 @@ impl std::str::FromStr for Puzzle {
             .lines()
             .map(str::trim)
             .filter_map(|s| s.split_once(": "));
+        let seed = lines
+            .next()
+            .and_then(|pair| parse_field(pair, "Seed"))
+            .ok_or_eyre("Missing seed")?;
+        color_eyre::eyre::ensure!(seed.is_ascii(), "seed not ascii");
         Self {
-            seed: lines
-                .next()
-                .and_then(|pair| parse_field(pair, "Seed"))
-                .ok_or_eyre("Missing seed")?
-                .into(),
+            seed: seed.into(),
             start: lines
                 .next()
                 .and_then(|pair| parse_field(pair, "Password start"))
