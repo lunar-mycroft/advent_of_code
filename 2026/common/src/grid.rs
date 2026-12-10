@@ -92,6 +92,12 @@ impl<T> Grid<T> {
     pub const fn size(&self) -> IVec2 {
         self.size
     }
+
+    #[must_use]
+    pub const fn len(&self) -> usize {
+        self.items.len()
+    }
+
     #[must_use]
     pub fn get(&self, pos: IVec2) -> Option<&T> {
         self.index(pos).and_then(|idx| self.items.get(idx))
@@ -107,6 +113,14 @@ impl<T> Grid<T> {
             size: self.size,
             items: self.items.into_iter().map(op).collect_vec(),
         }
+    }
+
+    pub fn try_map<U, E>(self, op: impl FnMut(T) -> Result<U, E>) -> Result<Grid<U>, E> {
+        Grid {
+            size: self.size,
+            items: self.items.into_iter().map(op).try_collect()?,
+        }
+        .pipe(Ok)
     }
 
     #[inline]
