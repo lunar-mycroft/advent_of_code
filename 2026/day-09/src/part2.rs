@@ -9,18 +9,20 @@ use crate::{Puzzle, Tile};
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u64 {
     let mut dsu = Dsu {
-        parents: puzzle
-            .tiles
-            .size()
-            .element_product()
-            .try_conv::<usize>()
-            .map(HashMap::with_capacity)
-            .expect("Size to be positive"),
-        len: 0,
+        parents: common::grid::Grid::from_positions(
+            |pos| match puzzle.get_or_obstruction(pos) {
+                Tile::Wall => None,
+                Tile::Damaged
+                | Tile::UpDown
+                | Tile::RightLeft
+                | Tile::RightDown
+                | Tile::DownLeft
+                | Tile::UpRight
+                | Tile::UpLeft => Some(pos),
+            },
+            puzzle.tiles.size(),
+        ),
     };
-    for pos in puzzle.tiles.positions() {
-        dsu.insert(pos);
-    }
     for (pos, (a, b)) in puzzle
         .tiles
         .positions()
@@ -49,7 +51,7 @@ fn deduce(mut puzzle: Puzzle, dsu: &mut Dsu) -> Puzzle {
                 puzzle.get_or_obstruction(pos - IVec2::X),
             );
             if let Some(new_tile) =
-                insert_tile(up, right, down, left, pos, |a, b| dsu.creates_cycle(a, b))
+                insert_tile2(up, right, down, left, pos, |a, b| dsu.creates_cycle(a, b))
             {
                 count += 1;
                 puzzle.tiles[pos] = new_tile;
@@ -65,7 +67,7 @@ fn deduce(mut puzzle: Puzzle, dsu: &mut Dsu) -> Puzzle {
     puzzle
 }
 
-fn insert_tile(
+fn insert_tile2(
     up: Tile,
     right: Tile,
     down: Tile,
@@ -82,11 +84,13 @@ fn insert_tile(
     let mut db = matches!(down,Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall);
     #[rustfmt::skip]
     let mut lb = matches!(left,Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall);
+
     // connected
     let uc = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
     let rc = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
     let dc = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
     let lc = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
+
     // free
     #[rustfmt::skip]
     let uf = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft | Tile::Damaged);
@@ -164,30 +168,109 @@ fn insert_tile(
     n
 }
 
+fn insert_tile(
+    up: Tile,
+    right: Tile,
+    down: Tile,
+    left: Tile,
+    pos: IVec2,
+    pred: impl Fn(IVec2, IVec2) -> bool,
+) -> Option<Tile> {
+    use itertools::Itertools as _;
+
+    let required = {
+        let u_c = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
+        let r_c = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
+        let d_c = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
+        let l_c = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
+        match (u_c, r_c, d_c, l_c) {
+            (true, true, false, false) => Some(Tile::UpRight),
+            (true, false, true, false) => Some(Tile::UpDown),
+            (true, false, false, true) => Some(Tile::UpLeft),
+            (false, true, true, false) => Some(Tile::RightDown),
+            (false, true, false, true) => Some(Tile::RightLeft),
+            (false, false, true, true) => Some(Tile::DownLeft),
+            (false, false, _, false)
+            | (false, false, false, true)
+            | (false, true, false, false)
+            | (true, false, false, false)
+            | (true, true, false, true) => None,
+            (true, false | true, true, true)
+            | (true, true, true, false)
+            | (false, true, true, true) => return None,
+        }
+        .filter(|&t| match t.connects_to_pos() {
+            Some((a, b)) => !(pred(pos, pos + a) || pred(pos, pos + b)),
+            None => unreachable!(),
+        })
+    };
+    if let Some(tile) = required {
+        return Some(tile);
+    }
+    {
+        let no_u = matches!(
+            up,
+            Tile::RightLeft | Tile::UpRight | Tile::UpLeft | Tile::Wall
+        );
+        let no_r = matches!(
+            right,
+            Tile::UpDown | Tile::RightDown | Tile::UpRight | Tile::Wall
+        );
+        let no_d = matches!(
+            down,
+            Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall
+        );
+        let no_l = matches!(
+            left,
+            Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall
+        );
+        match (no_u, no_r, no_d, no_l) {
+            (true, true, false, false) => &[Tile::DownLeft][..],
+            (true, false, true, false) => &[Tile::RightLeft],
+            (true, false, false, true) => &[Tile::RightDown],
+            (false, true, true, false) => &[Tile::UpLeft],
+            (false, true, false, true) => &[Tile::UpDown],
+            (false, false, true, true) => &[Tile::UpRight],
+            (true, false, false, false) => &[Tile::RightLeft, Tile::RightDown, Tile::DownLeft],
+            (false, true, false, false) => &[Tile::UpDown, Tile::DownLeft, Tile::UpLeft],
+            (false, false, true, false) => &[Tile::RightLeft, Tile::UpRight, Tile::UpLeft],
+            (false, false, false, true) => &[Tile::UpDown, Tile::RightDown, Tile::UpRight],
+            (false, false, false, false) => &[
+                Tile::RightLeft,
+                Tile::UpDown,
+                Tile::RightDown,
+                Tile::DownLeft,
+                Tile::UpRight,
+                Tile::UpLeft,
+            ],
+            (_, true, true, true)
+            | (true, true, true, false)
+            | (true, true, false, true)
+            | (true, false, true, true) => &[],
+        }
+    }
+    .iter()
+    .copied()
+    .filter(|&t| match t.connects_to_pos() {
+        Some((a, b)) => pred(a, b),
+        None => unreachable!(),
+    })
+    .exactly_one()
+    .ok()
+}
+
 struct Dsu {
-    parents: HashMap<IVec2, IVec2>,
-    len: usize,
+    parents: common::grid::Grid<Option<IVec2>>,
 }
 
 impl Dsu {
     fn root(&self, mut pos: IVec2) -> Option<IVec2> {
         loop {
-            let parent = *self.parents.get(&pos)?;
+            let parent = self.parents.get(pos).copied().flatten()?;
             if parent == pos {
                 break Some(pos);
             }
             pos = parent;
-        }
-    }
-
-    fn insert(&mut self, pos: IVec2) -> bool {
-        match self.parents.entry(pos) {
-            std::collections::hash_map::Entry::Occupied(_) => false,
-            std::collections::hash_map::Entry::Vacant(entry) => {
-                entry.insert(pos);
-                self.len += 1;
-                true
-            }
         }
     }
 
@@ -196,8 +279,7 @@ impl Dsu {
             (None | Some(_), None) | (None, Some(_)) => false,
             (Some(root_a), Some(root_b)) if root_a == root_b => false,
             (Some(root_a), Some(root_b)) => {
-                self.parents.insert(root_a, root_b);
-                self.len -= 1;
+                self.parents[root_a] = Some(root_b);
                 true
             }
         }
