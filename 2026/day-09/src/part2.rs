@@ -1,5 +1,3 @@
-use std::collections::HashMap;
-
 use glam::IVec2;
 use tap::prelude::*;
 
@@ -113,6 +111,7 @@ fn insert_tile2(
     if !dc && pred(pos, pos + IVec2::Y) {
         db = true;
     }
+    #[expect(clippy::useless_let_if_seq)]
     let mut n = (lb && rb).then_some(Tile::UpDown);
 
     if ub && db {
@@ -168,6 +167,7 @@ fn insert_tile2(
     n
 }
 
+#[expect(unused)]
 fn insert_tile(
     up: Tile,
     right: Tile,
