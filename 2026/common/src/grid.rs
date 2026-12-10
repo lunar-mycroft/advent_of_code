@@ -99,6 +99,11 @@ impl<T> Grid<T> {
     }
 
     #[must_use]
+    pub const fn is_empty(&self) -> bool {
+        self.len() == 0
+    }
+
+    #[must_use]
     pub fn get(&self, pos: IVec2) -> Option<&T> {
         self.index(pos).and_then(|idx| self.items.get(idx))
     }

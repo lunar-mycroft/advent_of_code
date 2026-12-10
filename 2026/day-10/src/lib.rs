@@ -1,5 +1,8 @@
-use common::grid::Grid;
+use glam::IVec2;
 use itertools::Itertools as _;
+use tap::prelude::*;
+
+use common::grid::Grid;
 
 pub mod part1;
 pub mod part2;
@@ -7,6 +10,33 @@ pub mod part2;
 #[derive(Debug)]
 pub struct Puzzle {
     regions: Vec<Grid<Tile>>,
+}
+
+pub fn region_distances(region: &Grid<Tile>) -> Grid<u64> {
+    let mut distances = Grid::from_value(u64::MAX, region.size());
+    let mut queue = region.len().pipe(std::collections::VecDeque::with_capacity);
+    queue.extend(
+        distances
+            .positions()
+            .filter(|&pos| region[pos] == Tile::Shelter)
+            .map(|pos| (pos, 0)),
+    );
+    while let Some((pos, dist)) = queue.pop_front() {
+        let current = distances[pos];
+        if current < dist {
+            continue;
+        }
+        distances[pos] = dist;
+        [IVec2::X, IVec2::Y, -IVec2::X, -IVec2::Y]
+            .into_iter()
+            .map(|dir| dir + pos)
+            .filter_map(|next| match region.get(next).copied()? {
+                Tile::Crystal => None,
+                Tile::Robot | Tile::Shelter | Tile::Path => (next, dist + 1).pipe(Some),
+            })
+            .pipe(|iter| queue.extend(iter));
+    }
+    distances
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
