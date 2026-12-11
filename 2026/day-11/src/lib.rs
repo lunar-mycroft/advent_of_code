@@ -49,7 +49,7 @@ impl std::str::FromStr for Puzzle {
                         pred: Predicate::new(pred)?,
                     }
                     .pipe(Ok),
-                    other => bail!("Invalid op {s}"),
+                    _ => bail!("Invalid op {s}"),
                 }
             })
             .try_collect()
