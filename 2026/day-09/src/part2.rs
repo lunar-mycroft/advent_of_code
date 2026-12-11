@@ -73,21 +73,48 @@ fn insert_tile2(
     pos: IVec2,
     pred: impl Fn(IVec2, IVec2) -> bool,
 ) -> Option<Tile> {
-    // blocked
-    #[rustfmt::skip]
-    let mut ub = matches!(up,Tile::RightLeft | Tile::UpRight | Tile::UpLeft | Tile::Wall);
-    #[rustfmt::skip]
-    let mut rb = matches!(right,Tile::UpDown | Tile::RightDown | Tile::UpRight | Tile::Wall);
-    #[rustfmt::skip]
-    let mut db = matches!(down,Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall);
-    #[rustfmt::skip]
-    let mut lb = matches!(left,Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall);
-
     // connected
     let uc = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
     let rc = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
     let dc = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
     let lc = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
+
+    // blocked
+    #[rustfmt::skip]
+    let ub = matches!(up,Tile::RightLeft | Tile::UpRight | Tile::UpLeft | Tile::Wall)
+        || (!uc && pred(pos, pos - IVec2::Y));
+    #[rustfmt::skip]
+    let rb = matches!(right,Tile::UpDown | Tile::RightDown | Tile::UpRight | Tile::Wall)
+        || (!rc && pred(pos, pos + IVec2::X));
+    #[rustfmt::skip]
+    let db = matches!(down,Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall)
+        || (!dc && pred(pos, pos + IVec2::Y));
+    #[rustfmt::skip]
+    let lb = matches!(left,Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall)
+        || (!lc && pred(pos, pos - IVec2::X));
+
+    match (ub, rb, db, lb) {
+        (true, true, false, false) => return Some(Tile::DownLeft),
+        (true, false, true, false) => return Some(Tile::RightLeft),
+        (true, false, false, true) => return Some(Tile::RightDown),
+        (false, true, true, false) => return Some(Tile::UpLeft),
+        (false, true, false, true) => return Some(Tile::UpDown),
+        (false, false, true, true) => return Some(Tile::UpRight),
+        _ => {}
+    }
+
+    match (uc, rc, dc, lc) {
+        (true, true, _, _) => return Some(Tile::UpRight),
+        (true, _, true, _) => return Some(Tile::UpDown),
+        (true, _, _, true) => return Some(Tile::UpLeft),
+        (_, true, true, _) => return Some(Tile::RightDown),
+        (_, true, _, true) => return Some(Tile::RightLeft),
+        (_, _, true, true) => return Some(Tile::DownLeft),
+        (false, false, _, false)
+        | (false, false, false, true)
+        | (false, true, false, false)
+        | (true, false, false, false) => {}
+    }
 
     // free
     #[rustfmt::skip]
@@ -99,72 +126,13 @@ fn insert_tile2(
     #[rustfmt::skip]
     let lf = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight | Tile::Damaged);
 
-    if !lc && pred(pos, pos - IVec2::X) {
-        lb = true;
+    if lb && rb && ((uc && df) || (uf && dc)) {
+        Some(Tile::UpDown)
+    } else if ub && db && ((lc && rf) || (lf && rc)) {
+        Some(Tile::RightLeft)
+    } else {
+        None
     }
-    if !rc && pred(pos, pos + IVec2::X) {
-        rb = true;
-    }
-    if !uc && pred(pos, pos - IVec2::Y) {
-        ub = true;
-    }
-    if !dc && pred(pos, pos + IVec2::Y) {
-        db = true;
-    }
-    #[expect(clippy::useless_let_if_seq)]
-    let mut n = (lb && rb).then_some(Tile::UpDown);
-
-    if ub && db {
-        n = Some(Tile::RightLeft);
-    }
-
-    if lb && ub && rf && df {
-        n = Some(Tile::RightDown);
-    }
-    if rb && ub && lf && df {
-        n = Some(Tile::DownLeft);
-    }
-    if lb && db && rf && uf {
-        n = Some(Tile::UpRight);
-    }
-    if rb && db && lf && uf {
-        n = Some(Tile::UpLeft);
-    }
-
-    if lb && rb && uc && df {
-        n = Some(Tile::UpDown);
-    }
-    if lb && rb && uf && dc {
-        n = Some(Tile::UpDown);
-    }
-    if ub && db && lc && rf {
-        n = Some(Tile::RightLeft);
-    }
-    if ub && db && lf && rc {
-        n = Some(Tile::RightLeft);
-    }
-
-    if rc && dc {
-        n = Some(Tile::RightDown);
-    }
-    if lc && dc {
-        n = Some(Tile::DownLeft);
-    }
-    if rc && uc {
-        n = Some(Tile::UpRight);
-    }
-    if lc && uc {
-        n = Some(Tile::UpLeft);
-    }
-
-    if uc && dc {
-        n = Some(Tile::UpDown);
-    }
-    if lc && rc {
-        n = Some(Tile::RightLeft);
-    }
-
-    n
 }
 
 #[expect(unused)]
@@ -179,11 +147,11 @@ fn insert_tile(
     use itertools::Itertools as _;
 
     let required = {
-        let u_c = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
-        let r_c = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
-        let d_c = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
-        let l_c = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
-        match (u_c, r_c, d_c, l_c) {
+        let uc = matches!(up, Tile::UpDown | Tile::RightDown | Tile::DownLeft);
+        let rc = matches!(right, Tile::RightLeft | Tile::DownLeft | Tile::UpLeft);
+        let dc = matches!(down, Tile::UpDown | Tile::UpRight | Tile::UpLeft);
+        let lc = matches!(left, Tile::RightLeft | Tile::RightDown | Tile::UpRight);
+        match (uc, rc, dc, lc) {
             (true, true, false, false) => Some(Tile::UpRight),
             (true, false, true, false) => Some(Tile::UpDown),
             (true, false, false, true) => Some(Tile::UpLeft),
@@ -208,23 +176,23 @@ fn insert_tile(
         return Some(tile);
     }
     {
-        let no_u = matches!(
+        let ub = matches!(
             up,
             Tile::RightLeft | Tile::UpRight | Tile::UpLeft | Tile::Wall
         );
-        let no_r = matches!(
+        let rb = matches!(
             right,
             Tile::UpDown | Tile::RightDown | Tile::UpRight | Tile::Wall
         );
-        let no_d = matches!(
+        let db = matches!(
             down,
             Tile::RightLeft | Tile::RightDown | Tile::DownLeft | Tile::Wall
         );
-        let no_l = matches!(
+        let lb = matches!(
             left,
             Tile::UpDown | Tile::DownLeft | Tile::UpLeft | Tile::Wall
         );
-        match (no_u, no_r, no_d, no_l) {
+        match (ub, rb, db, lb) {
             (true, true, false, false) => &[Tile::DownLeft][..],
             (true, false, true, false) => &[Tile::RightLeft],
             (true, false, false, true) => &[Tile::RightDown],
