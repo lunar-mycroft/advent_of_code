@@ -1,23 +1,14 @@
-use crate::{Instruction, Predicate, Puzzle};
+use crate::{Instruction, Puzzle};
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> i64 {
     let mut acc = 2026;
     for Instruction {
-        num,
-        acc_sign,
-        pred,
+        num, bound, calc, ..
     } in puzzle.instructions
     {
-        match pred {
-            Predicate::True => {}
-            Predicate::Gt(x) if acc > x => {}
-            Predicate::Lt(x) if acc < x => {}
-            _ => continue,
-        }
-        acc *= acc_sign;
-        acc += num;
+        acc = calc(acc, num, bound);
     }
     acc
 }

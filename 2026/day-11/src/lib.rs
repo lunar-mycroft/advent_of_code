@@ -14,10 +14,12 @@ pub struct Puzzle {
 struct Instruction {
     num: i64,
     acc_sign: i64,
+    bound: i64,
+    calc: fn(i64, i64, i64) -> i64,
     pred: Predicate,
 }
 
-#[derive(Debug, Clone, Copy)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Predicate {
     True,
     Gt(i64),
@@ -36,19 +38,63 @@ impl std::str::FromStr for Puzzle {
                 buff.extend(s.trim().split(' '));
                 ensure!(buff[..2] == ["acc", "="], "Line doesn't assign to acc");
                 let pred = &buff[5..];
-                match &buff[2..5] {
-                    ["acc", "+", n] | [n, "+", "acc"] => Instruction {
-                        num: n.parse()?,
-                        acc_sign: 1,
-                        pred: Predicate::new(pred)?,
+                match (&buff[2..5], pred) {
+                    (["acc", "+", n] | [n, "+", "acc"], ["if", "acc", "<", bound]) => {
+                        Instruction::new(
+                            n.parse()?,
+                            1,
+                            bound.parse()?,
+                            |acc, n, b| if acc < b { acc + n } else { acc },
+                            Predicate::Lt,
+                        )
+                        .pipe(color_eyre::eyre::Ok)
                     }
-                    .pipe(Ok),
-                    ["-acc", "+", n] | [n, "+", "-acc"] | [n, "-", "acc"] => Instruction {
-                        num: n.parse()?,
-                        acc_sign: -1,
-                        pred: Predicate::new(pred)?,
+                    (["acc", "+", n] | [n, "+", "acc"], ["if", "acc", ">", bound]) => {
+                        Instruction::new(
+                            n.parse()?,
+                            1,
+                            bound.parse()?,
+                            |acc, n, b| if acc > b { acc + n } else { acc },
+                            Predicate::Gt,
+                        )
+                        .pipe(Ok)
                     }
+                    (["acc", "+", n] | [n, "+", "acc"], []) => {
+                        Instruction::new(n.parse()?, 1, 0, |acc, n, _| acc + n, |_| Predicate::True)
+                            .pipe(Ok)
+                    }
+                    (
+                        ["-acc", "+", n] | [n, "+", "-acc"] | [n, "-", "acc"],
+                        ["if", "acc", "<", bound],
+                    ) => Instruction::new(
+                        n.parse()?,
+                        -1,
+                        bound.parse()?,
+                        |acc, n, b| if acc < b { n - acc } else { acc },
+                        Predicate::Lt,
+                    )
                     .pipe(Ok),
+                    (
+                        ["-acc", "+", n] | [n, "+", "-acc"] | [n, "-", "acc"],
+                        ["if", "acc", ">", bound],
+                    ) => Instruction::new(
+                        n.parse()?,
+                        -1,
+                        bound.parse()?,
+                        |acc, n, b| if acc > b { n - acc } else { acc },
+                        Predicate::Gt,
+                    )
+                    .pipe(Ok),
+                    (["-acc", "+", n] | [n, "+", "-acc"] | [n, "-", "acc"], []) => {
+                        Instruction::new(
+                            n.parse()?,
+                            -1,
+                            0,
+                            |acc, n, _| n - acc,
+                            |_| Predicate::True,
+                        )
+                        .pipe(Ok)
+                    }
                     _ => bail!("Invalid op {s}"),
                 }
             })
@@ -57,13 +103,20 @@ impl std::str::FromStr for Puzzle {
     }
 }
 
-impl Predicate {
-    fn new(tokens: &[&str]) -> color_eyre::Result<Self> {
-        match tokens {
-            ["if", "acc", ">", n] => n.parse().map(Self::Gt).map_err(From::from),
-            ["if", "acc", "<", n] => n.parse().map(Self::Lt).map_err(From::from),
-            [] => Ok(Self::True),
-            _ => bail!("Invalid tokens: {tokens:?}"),
+impl Instruction {
+    fn new(
+        num: i64,
+        acc_sign: i64,
+        bound: i64,
+        calc: fn(i64, i64, i64) -> i64,
+        pred: fn(i64) -> Predicate,
+    ) -> Self {
+        Self {
+            num,
+            acc_sign,
+            bound,
+            calc,
+            pred: pred(bound),
         }
     }
 }

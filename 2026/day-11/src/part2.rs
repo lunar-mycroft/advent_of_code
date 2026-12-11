@@ -11,6 +11,7 @@ pub fn process(puzzle: Puzzle) -> i64 {
         num,
         acc_sign,
         pred,
+        ..
     } in puzzle.instructions.into_iter().rev()
     {
         #[allow(clippy::iter_with_drain)]
