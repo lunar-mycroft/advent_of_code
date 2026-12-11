@@ -31,7 +31,7 @@ mod tests {
 
     #[rstest]
     #[case::example("example.txt", 3545)]
-    #[case::puzzle("input.txt", 0)]
+    #[case::puzzle("input.txt", 87_339_902)]
     fn finds_solution(#[case] input_path: &str, #[case] expected: i64) -> Result<()> {
         let input: Puzzle = common::read_input!(input_path).parse()?;
         let output = process(input);

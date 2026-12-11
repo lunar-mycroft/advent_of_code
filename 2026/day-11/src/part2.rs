@@ -1,71 +1,63 @@
-use std::collections::BTreeMap;
+use std::ops::Range;
 
 use crate::{Instruction, Predicate, Puzzle};
 
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> i64 {
-    let (mut ranges, mut buff) = (BTreeMap::new(), Vec::new());
-    ranges.insert(2026, 2027);
+    #[allow(clippy::single_range_in_vec_init)]
+    let (mut current, mut next) = (vec![2026..2027], Vec::new());
     for Instruction {
         num,
         acc_sign,
         pred,
     } in puzzle.instructions.into_iter().rev()
     {
-        if ranges.is_empty() {
-            return 0;
-        }
-        buff.clear();
-        buff.extend(ranges.iter().map(|(&a, &b)| (a, b)));
-        ranges.clear();
-        for &(start, end) in &buff {
+        #[allow(clippy::iter_with_drain)]
+        for Range { start, end } in current.drain(..) {
             let new = if acc_sign > 0 {
-                (start - num, end - num)
+                start - num..end - num
             } else {
-                (num - (end - 1), num - start + 1)
+                num - (end - 1)..num - start + 1
             };
             match pred {
                 Predicate::True => {
-                    insert_range(&mut ranges, new);
+                    push_range(&mut next, new);
                 }
                 Predicate::Gt(bound) => {
-                    let original = (start, end.min(bound + 1));
-                    let new = (new.0.max(bound + 1), new.1);
-                    if original.0 < original.1 {
-                        insert_range(&mut ranges, original);
-                    }
-                    if new.0 < new.1 {
-                        insert_range(&mut ranges, new);
-                    }
+                    let original = start..end.min(bound + 1);
+                    let new = new.start.max(bound + 1)..new.end;
+                    push_range(&mut next, original);
+                    push_range(&mut next, new);
                 }
                 Predicate::Lt(bound) => {
-                    let original = (start.max(bound), end);
-                    let new = (new.0, new.1.min(bound));
-                    if original.0 < original.1 {
-                        insert_range(&mut ranges, original);
-                    }
-                    if new.0 < new.1 {
-                        insert_range(&mut ranges, new);
-                    }
+                    let original = start.max(bound)..end;
+                    let new = new.start..new.end.min(bound);
+                    push_range(&mut next, original);
+                    push_range(&mut next, new);
                 }
             }
         }
+        next.sort_unstable_by_key(|r| r.start);
+        next.dedup_by(|a, b| {
+            if a.start <= b.end {
+                b.end = b.end.max(a.end);
+                true
+            } else {
+                false
+            }
+        });
+        (current, next) = (next, current);
     }
-    ranges.into_iter().map(|(start, end)| end - start).sum()
+    current
+        .into_iter()
+        .map(|Range { start, end }| end - start)
+        .sum()
 }
 
-#[inline]
-fn insert_range(ranges: &mut BTreeMap<i64, i64>, (a, b): (i64, i64)) {
-    match ranges.range(..=a).next_back() {
-        _ if a == b => {}
-        Some((&start, &end)) if end >= a => {
-            ranges.remove(&start);
-            ranges.insert(start, b.max(end));
-        }
-        _ => {
-            ranges.insert(a, b);
-        }
+fn push_range(v: &mut Vec<Range<i64>>, r: Range<i64>) {
+    if !r.is_empty() {
+        v.push(r);
     }
 }
 
