@@ -11,7 +11,7 @@ use crate::Puzzle;
 pub fn process(puzzle: Puzzle) -> u64 {
     let (mut next, mut current): (Vec<_>, Vec<_>) = (
         puzzle.rooms.len().pipe(Vec::with_capacity),
-        puzzle.rooms.into_iter().map(Room::new).collect(),
+        puzzle.rooms.iter().map(Room::new).collect(),
     );
     for _ in 0..9 {
         next.clear();
@@ -24,8 +24,8 @@ pub fn process(puzzle: Puzzle) -> u64 {
     current[0].cost_rl.expect("To find a solution")
 }
 
-struct Room {
-    recursive: Grid<usize>,
+struct Room<'r> {
+    recursive: &'r Grid<usize>,
     cost_tr: Option<u64>,
     cost_tb: Option<u64>,
     cost_tl: Option<u64>,
@@ -34,8 +34,8 @@ struct Room {
     cost_bl: Option<u64>,
 }
 
-impl Room {
-    fn new(crate::Room { mundane, recursive }: crate::Room) -> Self {
+impl<'r> Room<'r> {
+    fn new(crate::Room { mundane, recursive }: &'r crate::Room) -> Self {
         let cost_grid = |start: IVec2| {
             let (mut distances, mut queue) = (
                 Grid::from_value(None::<u64>, mundane.size()),
@@ -177,7 +177,7 @@ impl Room {
             others,
         );
         Self {
-            recursive: self.recursive.clone(),
+            recursive: self.recursive,
             cost_tr: (0..h)
                 .map(|y| (IVec2::new(w - 1, y), Side::Right))
                 .filter_map(|k| costs_from_top.get(&k).copied())
