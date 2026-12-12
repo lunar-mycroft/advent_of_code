@@ -1,4 +1,4 @@
-use std::collections::{HashMap, VecDeque};
+use std::collections::VecDeque;
 
 use common::grid::Grid;
 use glam::IVec2;
@@ -103,9 +103,9 @@ impl<'r> Room<'r> {
         &self,
         starts: impl IntoIterator<Item = ((IVec2, Side), u64)>,
         others: &[Self],
-    ) -> HashMap<(IVec2, Side), u64> {
+    ) -> Grid<[Option<u64>; 4]> {
         let (mut distances, mut queue) = (
-            self.recursive.len().pipe(HashMap::with_capacity),
+            Grid::from_value([None::<u64>; 4], self.recursive.size()),
             self.recursive.len().pipe(VecDeque::with_capacity),
         );
         queue.extend(starts);
@@ -114,13 +114,13 @@ impl<'r> Room<'r> {
                 continue;
             };
             if distances
-                .get(&(pos, side))
-                .copied()
+                .get(pos)
+                .and_then(|arr| arr[side.idx()])
                 .is_some_and(|old| old < cost)
             {
                 continue;
             }
-            distances.insert((pos, side), cost);
+            distances[pos][side.idx()] = Some(cost);
             let (external, internal) = match side {
                 Side::Top => (
                     (pos - IVec2::Y, Side::Bottom),
@@ -180,38 +180,45 @@ impl<'r> Room<'r> {
             recursive: self.recursive,
             cost_tr: (0..h)
                 .map(|y| (IVec2::new(w - 1, y), Side::Right))
-                .filter_map(|k| costs_from_top.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_top[p][s.idx()])
                 .min(),
             cost_tb: (0..w)
                 .map(|x| (IVec2::new(x, h - 1), Side::Bottom))
-                .filter_map(|k| costs_from_top.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_top[p][s.idx()])
                 .min(),
             cost_tl: (0..h)
                 .map(|y| (IVec2::new(0, y), Side::Left))
-                .filter_map(|k| costs_from_top.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_top[p][s.idx()])
                 .min(),
             cost_rb: (0..w)
                 .map(|x| (IVec2::new(x, h - 1), Side::Bottom))
-                .filter_map(|k| costs_from_right.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_right[p][s.idx()])
                 .min(),
             cost_rl: (0..h)
                 .map(|y| (IVec2::new(0, y), Side::Left))
-                .filter_map(|k| costs_from_right.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_right[p][s.idx()])
                 .min(),
             cost_bl: (0..h)
                 .map(|y| (IVec2::new(0, y), Side::Left))
-                .filter_map(|k| costs_from_bottom.get(&k).copied())
+                .filter_map(|(p, s)| costs_from_bottom[p][s.idx()])
                 .min(),
         }
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+#[repr(u8)]
 enum Side {
     Top,
     Right,
     Bottom,
     Left,
+}
+
+impl Side {
+    fn idx(self) -> usize {
+        usize::from(self as u8)
+    }
 }
 
 #[cfg(test)]
