@@ -1,4 +1,6 @@
-use color_eyre::eyre::OptionExt;
+use std::collections::HashMap;
+
+use color_eyre::eyre::{OptionExt, ensure};
 use itertools::Itertools;
 use tap::prelude::*;
 
@@ -8,20 +10,22 @@ pub mod part1;
 
 #[derive(Debug)]
 pub struct Puzzle {
-    rooms: Vec<(char, Room)>,
+    rooms: Vec<Room>,
+    // rooms: Vec<(char, Room)>,
 }
 
 #[derive(Debug)]
 pub struct Room {
     mundane: Grid<bool>,
-    recursive: Grid<char>,
+    recursive: Grid<usize>,
 }
 
 impl std::str::FromStr for Puzzle {
     type Err = color_eyre::Report;
 
     fn from_str(s: &str) -> color_eyre::Result<Self> {
-        s.trim()
+        let mut rooms: HashMap<_, _> = s
+            .trim()
             .split("\n\n\n")
             .map(|r| {
                 let (h, rec, mun) = r
@@ -35,15 +39,46 @@ impl std::str::FromStr for Puzzle {
                         .strip_suffix(r#"":"#)
                         .and_then(|h| h.chars().next_back())
                         .ok_or_eyre("Invalid room header")?,
-                    Room {
-                        mundane: mun.parse::<Grid<u8>>()?.map(|b| (b & 1) == 0),
-                        recursive: rec.parse()?,
-                    },
+                    (
+                        mun.parse::<Grid<u8>>()?.map(|b| (b & 1) == 0),
+                        rec.parse::<Grid<char>>()?,
+                    ),
                 )
                     .pipe(color_eyre::eyre::Ok)
             })
-            .try_collect()
-            .map(|rooms| Self { rooms })
+            .try_collect()?;
+        let (indicies, ord) = {
+            let mut zero = None;
+            let mut indicies: HashMap<_, _> = rooms
+                .keys()
+                .copied()
+                .enumerate()
+                .map(|(idx, c)| {
+                    if idx == 0 {
+                        zero = Some(c);
+                    }
+                    (c, idx)
+                })
+                .collect();
+            let prev_t = indicies.remove(&'T').ok_or_eyre("Missing room 'T'")?;
+            indicies.insert('T', 0);
+            indicies.insert(zero.ok_or_eyre("Missing")?, prev_t);
+            let mut ord = indicies.iter().map(|(&c, &i)| (c, i)).collect_vec();
+            ord.sort_unstable_by_key(|(_, idx)| *idx);
+            ensure!(ord.iter().tuple_windows().all(|(l, r)| l != r));
+            (indicies, ord)
+        };
+        Self {
+            rooms: ord
+                .iter()
+                .filter_map(|(c, _)| rooms.remove(c))
+                .map(|(mundane, rec)| Room {
+                    mundane,
+                    recursive: rec.map(|c| indicies[&c]),
+                })
+                .collect_vec(),
+        }
+        .pipe(Ok)
     }
 }
 

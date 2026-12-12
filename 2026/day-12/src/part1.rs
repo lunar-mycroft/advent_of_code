@@ -9,31 +9,23 @@ use crate::Puzzle;
 #[must_use]
 #[allow(clippy::needless_pass_by_value)]
 pub fn process(puzzle: Puzzle) -> u64 {
-    let (mut next, mut current): (HashMap<_, _>, HashMap<_, _>) = (
-        puzzle.rooms.len().pipe(HashMap::with_capacity),
-        puzzle
-            .rooms
-            .into_iter()
-            .map(|(id, room)| (id, Room::new(room)))
-            .collect(),
+    let (mut next, mut current): (Vec<_>, Vec<_>) = (
+        puzzle.rooms.len().pipe(Vec::with_capacity),
+        puzzle.rooms.into_iter().map(Room::new).collect(),
     );
     for _ in 0..9 {
         next.clear();
         current
             .iter()
-            .map(|(&id, r)| (id, r.recurse(&current)))
+            .map(|r| r.recurse(&current))
             .pipe(|iter| next.extend(iter));
         (current, next) = (next, current);
     }
-    current
-        .get(&'T')
-        .expect("to find room T")
-        .cost_rl
-        .expect("To find a solution")
+    current[0].cost_rl.expect("To find a solution")
 }
 
 struct Room {
-    recursive: Grid<char>,
+    recursive: Grid<usize>,
     cost_tr: Option<u64>,
     cost_tb: Option<u64>,
     cost_tl: Option<u64>,
@@ -110,7 +102,7 @@ impl Room {
     fn rec_distances(
         &self,
         starts: impl IntoIterator<Item = ((IVec2, Side), u64)>,
-        others: &HashMap<char, Self>,
+        others: &[Self],
     ) -> HashMap<(IVec2, Side), u64> {
         let (mut distances, mut queue) = (
             self.recursive.len().pipe(HashMap::with_capacity),
@@ -118,7 +110,7 @@ impl Room {
         );
         queue.extend(starts);
         while let Some(((pos, side), cost)) = queue.pop_front() {
-            let Some(r) = self.recursive.get(pos).and_then(|id| others.get(id)) else {
+            let Some(r) = self.recursive.get(pos).and_then(|&id| others.get(id)) else {
                 continue;
             };
             if distances
@@ -172,7 +164,7 @@ impl Room {
         distances
     }
 
-    fn recurse(&self, others: &HashMap<char, Self>) -> Self {
+    fn recurse(&self, others: &[Self]) -> Self {
         let IVec2 { x: w, y: h } = self.recursive.size();
         let costs_from_top =
             self.rec_distances((0..w).map(|x| ((IVec2::new(x, 0), Side::Top), 0)), others);
